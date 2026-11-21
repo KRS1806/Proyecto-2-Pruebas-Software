@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block titulo %}Pedido {{ pedido.pk }}{% endblock %}
+{% block contenido %}
+<h1>Pedido {{ pedido.pk }} - {{ pedido.mesa }}</h1>
+<div class="tarjeta">
+  <p>Estado: <strong>{{ pedido.get_estado_display }}</strong></p>
+  <p>Mesero: {{ pedido.mesero.nombre_usuario|default:"-" }} · Creado: {{ pedido.fecha_creacion|date:"d/m/Y H:i" }}</p>
+  {% if pedido.esta_pagado and ve_pagos %}
+    <p>Pagado el {{ pedido.fecha_pago|date:"d/m/Y H:i" }} · Método: {{ pedido.get_metodo_pago_display }}{% if pedido.referencia_pago %} · Referencia: {{ pedido.referencia_pago }}{% endif %}</p>
+  {% endif %}
+</div>
+
+<table>
+  <thead><tr><th>Platillo</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th>{% if not pedido.esta_pagado and 'editar' in permisos_usuario %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+    {% for detalle in detalles %}
+    <tr>
+      <td>{{ detalle.platillo.nombre }}</td>
+      <td>{{ detalle.cantidad }}</td>
+      <td>₡{{ detalle.precio_unitario }}</td>
+      <td>₡{{ detalle.subtotal }}</td>
+      {% if not pedido.esta_pagado and 'editar' in permisos_usuario %}
+      <td>
+        <form method="post" action="{% url 'restaurante:pedido_quitar' pedido.pk detalle.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="peligro">Quitar</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+    {% empty %}<tr><td colspan="5">El pedido no tiene platillos.</td></tr>{% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><th colspan="3">Subtotal</th><td colspan="2">₡{{ pedido.subtotal }}</td></tr>
+    <tr><th colspan="3">Impuesto de ventas</th><td colspan="2">₡{{ pedido.impuesto }}</td></tr>
+    <tr><th colspan="3">Total</th><td colspan="2"><strong>₡{{ pedido.total }}</strong></td></tr>
+  </tfoot>
+</table>
+
+{% if not pedido.esta_pagado %}
+  {% if 'crear' in permisos_usuario %}
+  <form method="post" action="{% url 'restaurante:pedido_agregar' pedido.pk %}" class="tarjeta">
+    {% csrf_token %}
+    <label for="platillo">Agregar platillo</label>
+    <select name="platillo" id="platillo">
+      {% for platillo in disponibles %}<option value="{{ platillo.pk }}">{{ platillo.nombre }} (₡{{ platillo.precio }})</option>{% endfor %}
+    </select>
+    <label for="cantidad">Cantidad</label>
+    <input type="number" name="cantidad" id="cantidad" value="1" min="1" max="100">
+    <div class="acciones"><button type="submit">Agregar</button></div>
+  </form>
+  {% endif %}
+
+  {% if 'editar' in permisos_usuario %}
+  <form method="post" action="{% url 'restaurante:pedido_avanzar' pedido.pk %}" class="tarjeta">
+    {% csrf_token %}
+    {% if pedido.siguiente_estado == 'pagado' %}
+      <label for="metodo_pago">Método de pago</label>
+      <select name="metodo_pago" id="metodo_pago">
+        {% for valor, nombre in metodos_pago %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
+      </select>
+      <label for="referencia_pago">Referencia (opcional, nunca el número completo de tarjeta)</label>
+      <input type="text" name="referencia_pago" id="referencia_pago" maxlength="20">
+    {% endif %}
+    <div class="acciones"><button type="submit">Avanzar a siguiente estado</button></div>
+  </form>
+  {% endif %}
+
+  {% if 'borrar' in permisos_usuario %}
+  <form method="post" action="{% url 'restaurante:pedido_borrar' pedido.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="peligro">Eliminar pedido</button>
+  </form>
+  {% endif %}
+{% else %}
+  <p class="ayuda">Un pedido pagado no se puede modificar.</p>
+{% endif %}
+<div class="acciones"><a class="boton secundario" href="{% url 'restaurante:pedidos' %}">Volver a pedidos</a></div>
+{% endblock %}

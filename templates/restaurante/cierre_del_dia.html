@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block titulo %}Cierre del día{% endblock %}
+{% block contenido %}
+<h1>Cierre del día</h1>
+<form method="get" class="tarjeta">
+  <label for="fecha">Fecha</label>
+  <input type="date" name="fecha" id="fecha" value="{{ fecha|date:'Y-m-d' }}">
+  <div class="acciones"><button type="submit">Consultar</button></div>
+</form>
+<p>Ventas del {{ fecha|date:"d/m/Y" }}: <strong>{{ reporte.pedidos }}</strong> pedido(s) pagado(s).</p>
+<table>
+  <thead><tr><th>Categoría</th><th>Unidades</th><th>Subtotal</th><th>Impuesto</th><th>Total</th></tr></thead>
+  <tbody>
+    {% for fila in reporte.categorias %}
+    <tr>
+      <td>{{ fila.nombre }}</td>
+      <td>{{ fila.cantidad }}</td>
+      <td>₡{{ fila.subtotal }}</td>
+      <td>₡{{ fila.impuesto }}</td>
+      <td>₡{{ fila.total }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="5">Sin ventas para esta fecha.</td></tr>{% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><th colspan="2">Total del día</th><td>₡{{ reporte.subtotal }}</td><td>₡{{ reporte.impuesto }}</td><td><strong>₡{{ reporte.total }}</strong></td></tr>
+  </tfoot>
+</table>
+{% endblock %}
