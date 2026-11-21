@@ -1,0 +1,39 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Restaurante{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="{% url 'inicio' %}">Restaurante</a>
+    {% if user.is_authenticated %}
+<a href="{% url 'restaurante:platillos' %}">Menú</a>
+      <a href="{% url 'restaurante:pedidos' %}">Pedidos</a>
+      {% if 'ver_reportes' in permisos_usuario %}<a href="{% url 'restaurante:cierre_del_dia' %}">Cierre del día</a>{% endif %}
+      <a href="{% url 'accounts:usuarios' %}">Usuarios</a>
+      {% if user.es_superadmin %}
+        <a href="{% url 'accounts:roles' %}">Roles</a>
+        <a href="{% url 'auditoria:lista' %}">Auditoría</a>
+      {% endif %}
+      {% block navegacion %}{% endblock %}
+      <span class="espacio"></span>
+      <span>{{ user.nombre_usuario }} ({{ user.rol.nombre }})</span>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="boton secundario">Salir</button>
+      </form>
+    {% endif %}
+  </header>
+  <main>
+    {% if messages %}
+      <ul class="mensajes">
+        {% for mensaje in messages %}<li class="{{ mensaje.tags }}">{{ mensaje }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+</body>
+</html>

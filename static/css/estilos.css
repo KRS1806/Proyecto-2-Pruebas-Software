@@ -1,0 +1,166 @@
+:root {
+  --azul: #1f3a5f;
+  --azul-claro: #e9eef5;
+  --gris: #f3f1ed;
+  --borde: #d6d2ca;
+  --texto: #25272b;
+  --texto-suave: #6a6e75;
+  --rojo: #a82b22;
+  --verde: #1b6b37;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  background: var(--gris);
+  color: var(--texto);
+}
+
+header.barra {
+  background: var(--azul);
+  color: #fff;
+  padding: 0.9rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+header.barra a {
+  color: #fff;
+  text-decoration: none;
+  padding: 0.3rem 0.1rem;
+  border-bottom: 2px solid transparent;
+}
+header.barra a:hover { border-bottom-color: #fff; }
+header.barra .marca { font-weight: bold; font-size: 1.15rem; margin-right: 0.8rem; letter-spacing: 0.02em; }
+header.barra .espacio { flex: 1; }
+header.barra form { margin: 0; }
+header.barra span { font-size: 0.92rem; opacity: 0.9; }
+
+main {
+  max-width: 1000px;
+  margin: 2.6rem auto 4rem;
+  padding: 0 1.8rem;
+}
+h1 { color: var(--azul); margin: 0 0 1.6rem; font-size: 1.9rem; line-height: 1.25; }
+h2 { color: var(--azul); margin: 2.6rem 0 1rem; font-size: 1.35rem; }
+p { margin: 0 0 1rem; }
+
+.tarjeta {
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 1.6rem 1.9rem;
+  margin-bottom: 1.9rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.tarjeta > :last-child { margin-bottom: 0; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  margin-bottom: 2rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow: hidden;
+}
+th, td {
+  padding: 0.85rem 1.1rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid #e7e4dd;
+}
+th { background: var(--azul-claro); color: var(--azul); font-weight: 600; font-size: 0.93rem; }
+tbody tr:nth-child(even) { background: #faf9f6; }
+tbody tr:hover { background: #f1f4f9; }
+tfoot th, tfoot td { background: #f6f7fa; border-bottom: 0; }
+
+form { margin: 0; }
+label {
+  display: block;
+  margin: 1.3rem 0 0.4rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.tarjeta > form > label:first-of-type,
+.tarjeta > label:first-of-type { margin-top: 0; }
+input[type=text], input[type=password], input[type=email], input[type=number], input[type=date], select, textarea {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: 5px;
+  font: inherit;
+  background: #fff;
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid #8fb0d8;
+  outline-offset: 1px;
+  border-color: var(--azul);
+}
+input[type=checkbox] { margin-right: 0.55rem; transform: scale(1.1); }
+label:has(input[type=checkbox]) {
+  display: flex;
+  align-items: center;
+  margin: 0.55rem 0;
+  font-weight: normal;
+}
+
+.boton, button {
+  background: var(--azul);
+  color: #fff;
+  border: 0;
+  border-radius: 5px;
+  padding: 0.65rem 1.2rem;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.boton:hover, button:hover { filter: brightness(1.15); }
+.boton.secundario, button.secundario { background: #5f6a79; }
+.boton.peligro, button.peligro { background: var(--rojo); }
+
+.acciones { display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center; margin-top: 1.6rem; }
+td .acciones, th .acciones { margin-top: 0; gap: 0.5rem; }
+.acciones form { margin: 0; }
+.tarjeta + .acciones { margin-top: 0; }
+
+.mensajes { list-style: none; padding: 0; margin: 0 0 1.8rem; }
+.mensajes li {
+  padding: 0.85rem 1.1rem;
+  border-radius: 6px;
+  margin-bottom: 0.7rem;
+  background: #e3f1e7;
+  border: 1px solid var(--verde);
+}
+.mensajes li.error { background: #fbe4e2; border-color: var(--rojo); }
+.errorlist { color: var(--rojo); list-style: none; padding: 0; margin: 0.4rem 0 0; font-size: 0.9rem; }
+
+.ayuda { color: var(--texto-suave); font-size: 0.88rem; }
+.etiqueta {
+  background: var(--azul-claro);
+  color: var(--azul);
+  border-radius: 12px;
+  padding: 0.15rem 0.7rem;
+  font-size: 0.84rem;
+  margin: 0 0.3rem 0.3rem 0;
+  display: inline-block;
+}
+.centrado { text-align: center; }
+.centrado .boton { margin-top: 1rem; }
+.tarjeta-login { max-width: 430px; margin: 3.5rem auto; }
+
+@media (max-width: 640px) {
+  header.barra { padding: 0.8rem 1rem; gap: 1rem; }
+  main { margin-top: 1.6rem; padding: 0 1rem; }
+  .tarjeta { padding: 1.2rem; }
+  table { display: block; overflow-x: auto; }
+}
