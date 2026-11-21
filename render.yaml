@@ -1,0 +1,42 @@
+databases:
+  - name: restaurante-db
+    databaseName: restaurante
+    user: restaurante
+    plan: free
+
+services:
+  - type: web
+    name: restaurante-seguro
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_HTTPS
+        value: "true"
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: restaurante-db
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: restaurante-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: restaurante-db
+          property: password
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: restaurante-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: restaurante-db
+          property: port
