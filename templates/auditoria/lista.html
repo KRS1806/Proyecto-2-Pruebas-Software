@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block titulo %}Registro de auditoría{% endblock %}
+{% block contenido %}
+<h1>Registro de auditoría</h1>
+<form method="get" class="tarjeta">
+  <label for="tipo">Tipo de evento</label>
+  <select name="tipo" id="tipo">
+    <option value="">Todos</option>
+    {% for valor, nombre in tipos %}<option value="{{ valor }}"{% if valor == tipo %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+  </select>
+  <div class="acciones"><button type="submit">Filtrar</button></div>
+</form>
+<table>
+  <thead><tr><th>Fecha y hora</th><th>Evento</th><th>Usuario</th><th>IP</th><th>Ruta</th><th>Detalle</th></tr></thead>
+  <tbody>
+    {% for registro in pagina %}
+    <tr>
+      <td>{{ registro.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+      <td>{{ registro.get_tipo_display }}</td>
+      <td>{{ registro.nombre_usuario }}</td>
+      <td>{{ registro.ip|default_if_none:"" }}</td>
+      <td>{{ registro.ruta }}</td>
+      <td>{{ registro.detalle }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="6">Sin registros.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<div class="acciones">
+  {% if pagina.has_previous %}<a class="boton secundario" href="?pagina={{ pagina.previous_page_number }}&amp;tipo={{ tipo|urlencode }}">Anterior</a>{% endif %}
+  <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boton secundario" href="?pagina={{ pagina.next_page_number }}&amp;tipo={{ tipo|urlencode }}">Siguiente</a>{% endif %}
+</div>
+{% endblock %}
