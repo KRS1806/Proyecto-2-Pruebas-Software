@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block titulo %}Menú{% endblock %}
+{% block contenido %}
+<h1>Menú</h1>
+<form method="get" class="tarjeta">
+  <label for="q">Buscar platillo</label>
+  <input type="text" name="q" id="q" value="{{ busqueda }}" maxlength="100">
+  <div class="acciones">
+    <button type="submit">Buscar</button>
+    {% if 'crear' in permisos_usuario %}<a class="boton" href="{% url 'restaurante:platillo_crear' %}">Nuevo platillo</a>{% endif %}
+  </div>
+</form>
+{% for categoria, lista in grupos %}
+  <h2>{{ categoria }}</h2>
+  <table>
+    <thead><tr><th>Código</th><th>Nombre</th><th>Descripción</th><th>Precio</th><th>Disponible</th>{% if 'editar' in permisos_usuario or 'borrar' in permisos_usuario %}<th>Acciones</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for platillo in lista %}
+      <tr>
+        <td>{{ platillo.codigo }}</td>
+        <td>{{ platillo.nombre }}</td>
+        <td>{{ platillo.descripcion }}</td>
+        <td>₡{{ platillo.precio }}</td>
+        <td>{% if platillo.disponible %}Sí{% else %}No{% endif %}</td>
+        {% if 'editar' in permisos_usuario or 'borrar' in permisos_usuario %}
+        <td>
+          <div class="acciones">
+            {% if 'editar' in permisos_usuario %}<a class="boton secundario" href="{% url 'restaurante:platillo_editar' platillo.pk %}">Editar</a>{% endif %}
+            {% if 'borrar' in permisos_usuario %}
+            <form method="post" action="{% url 'restaurante:platillo_borrar' platillo.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="peligro">Borrar</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% empty %}
+  <p class="tarjeta">No hay platillos{% if busqueda %} que coincidan con la búsqueda{% endif %}.</p>
+{% endfor %}
+{% endblock %}
