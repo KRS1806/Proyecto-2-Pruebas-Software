@@ -12,3 +12,6 @@ staticfiles/
 htmlcov/
 .pytest_cache/
 .atl
+reportes/
+env.txt
+.coverage
