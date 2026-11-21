@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<h1>Bienvenido, {{ user.nombre_completo }}</h1>
+<div class="tarjeta">
+  <p>Rol: <strong>{{ user.rol.nombre }}</strong></p>
+  <p>Permisos:
+    {% for permiso in user.rol.permisos.all %}<span class="etiqueta">{{ permiso.nombre }}</span>{% empty %}<span class="ayuda">Solo lectura</span>{% endfor %}
+  </p>
+</div>
+{% endblock %}

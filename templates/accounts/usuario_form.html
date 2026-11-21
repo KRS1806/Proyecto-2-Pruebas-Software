@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<h1>{{ titulo }}</h1>
+<form method="post" class="tarjeta" novalidate>
+  {% csrf_token %}
+  {% for campo in formulario %}
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {{ campo.errors }}
+  {% endfor %}
+  <p class="ayuda">Al editar, deje la contraseña vacía para conservar la actual.</p>
+  <div class="acciones">
+    <button type="submit">Guardar</button>
+    <a class="boton secundario" href="{% url 'accounts:usuarios' %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
