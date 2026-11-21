@@ -2,3 +2,13 @@ Dominio.txt
 Enunciado_Proyecto2_Seguridad_S8_ISW622.docx
 Necesidades_por_Equipo_Proyecto2_S8_ISW622.docx
 odd/
+
+.env
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+htmlcov/
+.pytest_cache/
+.atl
