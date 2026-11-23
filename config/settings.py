@@ -14,7 +14,7 @@ load_dotenv(BASE_DIR / '.env')
 def leer_env_obligatoria(nombre):
     valor = os.environ.get(nombre, '').strip()
     if not valor:
-        raise ImproperlyConfigured(f'Falta la variable de entorno {nombre}. Revise el archivo .env (ver env.example.txt).')
+        raise ImproperlyConfigured(f'Falta la variable de entorno {nombre}. Revise el archivo .env (ver .env.example).')
     return valor
 
 

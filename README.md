@@ -14,12 +14,14 @@ Stack: Python 3.14, Django 6.0, PostgreSQL 16 (Docker), hash de contraseñas con
 ```bash
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+`requirements.txt` trae solo lo necesario para ejecutar el sistema (es lo que instala Render). `requirements-dev.txt` agrega pytest y coverage para las pruebas.
 
 Si PowerShell bloquea la activación, ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. También se puede usar el Python del entorno sin activarlo: `.\.venv\Scripts\python`.
 
-Copiar `env.example.txt` como `.env` en la raíz del proyecto y completar los valores. El archivo explica cada variable. El `.env` nunca se sube al repositorio.
+Copiar `.env.example` como `.env` en la raíz del proyecto y completar los valores. El archivo explica cada variable. El `.env` nunca se sube al repositorio.
 
 Variables:
 
@@ -121,6 +123,8 @@ Requiere Docker en ejecución (usa una base de datos temporal `test_*` en el mis
 - Protección CSRF en todos los formularios y acciones de escritura solo por `POST`.
 - Encabezados: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`.
 - Ninguna ruta es accesible sin sesión (`LoginRequiredMiddleware`).
+- Los roles base no se pueden renombrar ni eliminar. Un usuario no puede cambiarse el rol, desactivarse ni eliminarse a sí mismo, y siempre debe quedar al menos un SuperAdmin activo.
+- La referencia de pago solo admite un código corto (letras, números y guion) y rechaza cualquier número con 13 o más dígitos, para no almacenar una tarjeta completa.
 - Registro de auditoría: inicios de sesión exitosos y fallidos con IP, cambios de rol o permisos y accesos 403. Solo lo ve el SuperAdmin.
 
 ## Despliegue en Render
@@ -138,7 +142,12 @@ Notas del plan gratuito: el servicio se duerme tras unos minutos sin tráfico y 
 
 ## Estructura del proyecto
 
-- `config/` configuración y URLs del proyecto
+Cada app tiene la misma forma: `models.py` (datos y reglas de integridad), `forms.py` (validación de entrada), `servicios.py` (reglas de negocio y auditoría) y `views.py` (solo traducen HTTP).
+
+- `config/` configuración, URLs, página de inicio, `decoradores.py` (control de acceso) y `errores.py` (`ReglaDeNegocioError`), compartidos por todas las apps
 - `accounts/` usuarios, roles, permisos y autenticación
 - `restaurante/` dominio: platillos, mesas y pedidos
-- `auditoria/` registro de auditoría
+- `auditoria/` registro de auditoría (no depende de las otras apps)
+- `pruebas_seguridad/` suite de seguridad TC-01 a TC-18
+
+Las pruebas se llaman `test_*.py` y los datos de prueba reutilizables están en `fabricas.py` de cada app.

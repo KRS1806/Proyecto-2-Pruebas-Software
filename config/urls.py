@@ -1,9 +1,9 @@
 from django.urls import include, path
 
-from accounts import views as vistas_cuentas
+from config import vistas
 
 urlpatterns = [
-    path('', vistas_cuentas.inicio, name='inicio'),
+    path('', vistas.inicio, name='inicio'),
     path('cuentas/', include('accounts.urls')),
     path('auditoria/', include('auditoria.urls')),
     path('', include('restaurante.urls')),
