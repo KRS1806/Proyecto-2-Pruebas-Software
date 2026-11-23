@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.tests import crear_usuario
+from accounts.fabricas import crear_usuario
 
 
 class InicioYCierreDeSesionTests(TestCase):

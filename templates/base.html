@@ -10,9 +10,9 @@
   <header class="barra">
     <a class="marca" href="{% url 'inicio' %}">Restaurante</a>
     {% if user.is_authenticated %}
-<a href="{% url 'restaurante:platillos' %}">Menú</a>
+      <a href="{% url 'restaurante:platillos' %}">Menú</a>
       <a href="{% url 'restaurante:pedidos' %}">Pedidos</a>
-      {% if 'ver_reportes' in permisos_usuario %}<a href="{% url 'restaurante:cierre_del_dia' %}">Cierre del día</a>{% endif %}
+      {% if puede.ver_reportes %}<a href="{% url 'restaurante:cierre_del_dia' %}">Cierre del día</a>{% endif %}
       <a href="{% url 'accounts:usuarios' %}">Usuarios</a>
       {% if user.es_superadmin %}
         <a href="{% url 'accounts:roles' %}">Roles</a>

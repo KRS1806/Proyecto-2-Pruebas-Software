@@ -1,7 +1,7 @@
 from django.core.paginator import Paginator
 from django.shortcuts import render
 
-from accounts.decoradores import solo_superadmin
+from config.decoradores import solo_superadmin
 from auditoria.models import RegistroAuditoria
 from auditoria.servicio import registrar
 
