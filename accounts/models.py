@@ -1,3 +1,5 @@
+from functools import cached_property
+
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 
@@ -32,8 +34,14 @@ class Rol(models.Model):
     def __str__(self):
         return self.nombre
 
+    def codigos_permisos(self):
+        return sorted(self.permisos.values_list('codigo', flat=True))
+
 
 class UsuarioManager(BaseUserManager):
+    def get_queryset(self):
+        return super().get_queryset().select_related('rol')
+
     def create_user(self, nombre_usuario, correo, nombre_completo, identificacion, rol, password=None):
         if not nombre_usuario or not correo:
             raise ValueError('El nombre de usuario y el correo son obligatorios.')
@@ -87,8 +95,12 @@ class Usuario(AbstractBaseUser):
     def es_superadmin(self):
         return self.rol.nombre == ROL_SUPERADMIN
 
+    @cached_property
+    def _permisos(self):
+        return frozenset(self.rol.codigos_permisos())
+
     def codigos_permisos(self):
-        return set(self.rol.permisos.values_list('codigo', flat=True))
+        return set(self._permisos)
 
     def tiene_permiso(self, codigo):
-        return self.rol.permisos.filter(codigo=codigo).exists()
+        return codigo in self._permisos

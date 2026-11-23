@@ -6,6 +6,8 @@ from django.db import models
 from django.db.models import Q
 
 CENTIMO = Decimal('0.01')
+CANTIDAD_MAXIMA_POR_PLATILLO = 100
+LARGO_REFERENCIA_PAGO = 20
 
 
 def calcular_impuesto(subtotal):
@@ -86,7 +88,7 @@ class Pedido(models.Model):
     fecha_creacion = models.DateTimeField('fecha de creación', auto_now_add=True)
     fecha_pago = models.DateTimeField('fecha de pago', null=True, blank=True, db_index=True)
     metodo_pago = models.CharField('método de pago', max_length=20, choices=METODOS_PAGO, blank=True)
-    referencia_pago = models.CharField('referencia de pago', max_length=20, blank=True)
+    referencia_pago = models.CharField('referencia de pago', max_length=LARGO_REFERENCIA_PAGO, blank=True)
 
     class Meta:
         db_table = 'pedidos'

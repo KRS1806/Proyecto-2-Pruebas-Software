@@ -3,6 +3,7 @@
 Cada caso indica su identificador (TC-xx), la categoría OWASP y el resultado esperado.
 Ejecución: pytest pruebas_seguridad
 """
+import pathlib
 from datetime import timedelta
 
 from django.conf import settings
@@ -11,13 +12,13 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Rol, Usuario
-from accounts.tests import crear_usuario
+from accounts.models import Permiso, Rol, Usuario
+from accounts.fabricas import crear_usuario
 from auditoria.models import RegistroAuditoria
 from auditoria.servicio import registrar
 from restaurante import servicios
 from restaurante.models import Mesa, Platillo
-from restaurante.tests import crear_platillo
+from restaurante.fabricas import crear_platillo
 
 CLAVE = 'Clave-segura-123'
 RUTAS_PROTEGIDAS = [
@@ -98,7 +99,6 @@ class XssTests(TestCase):
 
     def test_tc16_las_plantillas_no_usan_html_sin_escapar(self):
         """TC-16 | A03:2021 Injection (XSS DOM) | Búsqueda en plantillas | Sin |safe, autoescape off ni innerHTML."""
-        import pathlib
         raiz = pathlib.Path(settings.BASE_DIR)
         for plantilla in list((raiz / 'templates').rglob('*.html')):
             texto = plantilla.read_text(encoding='utf-8')
@@ -183,7 +183,7 @@ class ControlDeAccesoTests(TestCase):
         mesero = crear_usuario('ana', 'Mesero')
         self.client.force_login(mesero)
         rol = Rol.objects.get(nombre='Auditor')
-        respuesta = self.client.post(reverse('accounts:rol_editar', args=[rol.pk]), {'nombre': 'Auditor', 'permisos': [1, 2, 3, 4]})
+        respuesta = self.client.post(reverse('accounts:rol_editar', args=[rol.pk]), {'nombre': 'Auditor', 'permisos': list(Permiso.objects.values_list('pk', flat=True))})
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(rol.permisos.count(), 0)
 

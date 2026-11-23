@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from accounts.tests import crear_usuario
+from accounts.fabricas import crear_usuario
 from auditoria.models import RegistroAuditoria
 from auditoria.servicio import registrar
 

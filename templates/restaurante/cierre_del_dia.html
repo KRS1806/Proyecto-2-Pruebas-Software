@@ -9,20 +9,20 @@
 </form>
 <p>Ventas del {{ fecha|date:"d/m/Y" }}: <strong>{{ reporte.pedidos }}</strong> pedido(s) pagado(s).</p>
 <table>
-  <thead><tr><th>Categoría</th><th>Unidades</th><th>Subtotal</th><th>Impuesto</th><th>Total</th></tr></thead>
+  <thead><tr><th>Categoría</th><th>Unidades</th><th>Subtotal</th></tr></thead>
   <tbody>
     {% for fila in reporte.categorias %}
     <tr>
       <td>{{ fila.nombre }}</td>
       <td>{{ fila.cantidad }}</td>
       <td>₡{{ fila.subtotal }}</td>
-      <td>₡{{ fila.impuesto }}</td>
-      <td>₡{{ fila.total }}</td>
     </tr>
-    {% empty %}<tr><td colspan="5">Sin ventas para esta fecha.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="3">Sin ventas para esta fecha.</td></tr>{% endfor %}
   </tbody>
   <tfoot>
-    <tr><th colspan="2">Total del día</th><td>₡{{ reporte.subtotal }}</td><td>₡{{ reporte.impuesto }}</td><td><strong>₡{{ reporte.total }}</strong></td></tr>
+    <tr><th colspan="2">Subtotal del día</th><td>₡{{ reporte.subtotal }}</td></tr>
+    <tr><th colspan="2">Impuesto de ventas</th><td>₡{{ reporte.impuesto }}</td></tr>
+    <tr><th colspan="2">Total del día</th><td><strong>₡{{ reporte.total }}</strong></td></tr>
   </tfoot>
 </table>
 {% endblock %}

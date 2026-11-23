@@ -1,9 +1,9 @@
 from django.test import TestCase
 from django.urls import reverse
 
+from accounts.fabricas import crear_usuario
 from accounts.models import Permiso, Rol, Usuario
 from accounts.permisos import CREAR, VER_REPORTES
-from accounts.tests import crear_usuario
 from auditoria.models import RegistroAuditoria
 
 CLAVE_NUEVA = 'Otra-clave-segura-456'

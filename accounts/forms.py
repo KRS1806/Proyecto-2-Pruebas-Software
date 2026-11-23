@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.password_validation import validate_password
 
 from accounts.models import Permiso, Rol, Usuario
+from accounts.permisos import ROL_SUPERADMIN
 
 
 class UsuarioForm(forms.ModelForm):
@@ -18,8 +19,14 @@ class UsuarioForm(forms.ModelForm):
         model = Usuario
         fields = ['nombre_usuario', 'correo', 'nombre_completo', 'identificacion', 'rol', 'activo']
 
+    def __init__(self, *args, solicitante=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.solicitante = solicitante
+        self.rol_anterior = self.instance.rol if self.instance.pk else None
+
     def clean(self):
         datos = super().clean()
+        self._validar_cuenta_propia_y_ultimo_superadmin(datos)
         clave = datos.get('password1')
         confirmacion = datos.get('password2')
         if not self.instance.pk and not clave:
@@ -33,6 +40,24 @@ class UsuarioForm(forms.ModelForm):
                 except forms.ValidationError as error:
                     self.add_error('password1', error)
         return datos
+
+    def _validar_cuenta_propia_y_ultimo_superadmin(self, datos):
+        if not self.instance.pk:
+            return
+        rol = datos.get('rol')
+        activo = datos.get('activo')
+        if self.solicitante is not None and self.solicitante.pk == self.instance.pk:
+            if rol is not None and rol != self.rol_anterior:
+                self.add_error('rol', 'No puede cambiar su propio rol.')
+            if activo is False:
+                self.add_error('activo', 'No puede desactivar su propio usuario.')
+        era_superadmin = self.rol_anterior.nombre == ROL_SUPERADMIN
+        dejara_de_serlo = (rol is not None and rol.nombre != ROL_SUPERADMIN) or activo is False
+        if era_superadmin and dejara_de_serlo and not self._hay_otro_superadmin_activo():
+            self.add_error(None, 'Debe existir al menos un SuperAdmin activo.')
+
+    def _hay_otro_superadmin_activo(self):
+        return Usuario.objects.filter(rol__nombre=ROL_SUPERADMIN, activo=True).exclude(pk=self.instance.pk).exists()
 
     def save(self, commit=True):
         usuario = super().save(commit=False)
@@ -52,3 +77,11 @@ class RolForm(forms.ModelForm):
     class Meta:
         model = Rol
         fields = ['nombre', 'descripcion', 'permisos']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.es_base:
+            self.fields['nombre'].disabled = True
+            self.fields['nombre'].help_text = 'El nombre de un rol base no se puede cambiar.'
+        self.nombre_anterior = self.instance.nombre
+        self.permisos_anteriores = self.instance.codigos_permisos() if self.instance.pk else []

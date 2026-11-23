@@ -1,5 +1,7 @@
+from accounts.permisos import BORRAR, CREAR, EDITAR, VER_REPORTES
+
+
 def permisos_usuario(request):
     usuario = getattr(request, 'user', None)
-    if usuario is not None and usuario.is_authenticated:
-        return {'permisos_usuario': usuario.codigos_permisos()}
-    return {'permisos_usuario': set()}
+    concedidos = usuario.codigos_permisos() if usuario is not None and usuario.is_authenticated else set()
+    return {'puede': {codigo: codigo in concedidos for codigo in (CREAR, EDITAR, BORRAR, VER_REPORTES)}}

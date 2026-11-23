@@ -5,17 +5,11 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
 
-from accounts.tests import crear_usuario
+from accounts.fabricas import crear_usuario
 from restaurante import servicios
+from restaurante.fabricas import crear_platillo
 from restaurante.models import DetallePedido, Mesa, Pedido, Platillo
 from restaurante.servicios import ReglaDeNegocioError
-
-
-def crear_platillo(codigo='P001', nombre='Casado', precio='1000.00', categoria=Platillo.PLATOS_FUERTES, disponible=True):
-    return Platillo.objects.create(
-        codigo=codigo, nombre=nombre, descripcion='Plato del día', categoria=categoria,
-        precio=Decimal(precio), disponible=disponible,
-    )
 
 
 class PlatilloTests(TestCase):
@@ -208,3 +202,63 @@ class CierreDelDiaTests(TestCase):
         hoy = timezone.localtime(pedido.fecha_pago).date()
         self.assertEqual(servicios.ventas_del_dia(hoy.replace(year=2000))['pedidos'], 0)
         self.assertEqual(servicios.ventas_del_dia(hoy)['pedidos'], 1)
+
+    def test_el_impuesto_del_cierre_se_suma_pedido_por_pedido(self):
+        # Cada pedido de 0.05 paga 0.01 de impuesto (0.0065 redondeado); el cierre debe sumar 0.02, no 0.01.
+        barato = crear_platillo(codigo='C1', nombre='Caramelo', precio='0.05')
+        pedido = self.vender(1, [(barato, 1)])
+        self.vender(2, [(barato, 1)])
+        reporte = servicios.ventas_del_dia(timezone.localtime(pedido.fecha_pago).date())
+        self.assertEqual(reporte['subtotal'], Decimal('0.10'))
+        self.assertEqual(reporte['impuesto'], Decimal('0.02'))
+        self.assertEqual(reporte['total'], Decimal('0.12'))
+        self.assertNotIn('impuesto', reporte['categorias'][0])
+
+
+class ReferenciaDePagoTests(TestCase):
+    def setUp(self):
+        self.mesero = crear_usuario('ana', 'Mesero')
+        self.pedido = servicios.abrir_pedido(Mesa.objects.get(numero=1), self.mesero)
+        servicios.agregar_platillo(self.pedido, crear_platillo(), 1)
+        for _ in range(2):
+            servicios.avanzar_estado(self.pedido)
+
+    def pagar(self, referencia):
+        return servicios.avanzar_estado(self.pedido, metodo_pago=Pedido.TARJETA, referencia_pago=referencia)
+
+    def test_acepta_un_codigo_corto_o_los_ultimos_digitos(self):
+        for referencia in ('', '4321', 'AUT-9981'):
+            self.pedido.refresh_from_db()
+            Pedido.objects.filter(pk=self.pedido.pk).update(estado=Pedido.SERVIDO)
+            self.assertEqual(self.pagar(referencia).referencia_pago, referencia)
+
+    def test_rechaza_un_numero_de_tarjeta_completo(self):
+        for referencia in ('4111111111111111', '4111-1111-1111-11'):
+            with self.assertRaises(ReglaDeNegocioError):
+                self.pagar(referencia)
+        self.pedido.refresh_from_db()
+        self.assertEqual(self.pedido.estado, Pedido.SERVIDO)
+        self.assertEqual(self.pedido.referencia_pago, '')
+
+    def test_rechaza_caracteres_no_permitidos(self):
+        for referencia in ('<script>', 'ref 123', "1'; --"):
+            with self.assertRaises(ReglaDeNegocioError):
+                self.pagar(referencia)
+
+
+class CantidadMaximaTests(TestCase):
+    def setUp(self):
+        self.pedido = servicios.abrir_pedido(Mesa.objects.get(numero=1), crear_usuario('ana', 'Mesero'))
+        self.platillo = crear_platillo()
+
+    def test_una_sola_linea_no_supera_el_maximo(self):
+        with self.assertRaises(ReglaDeNegocioError):
+            servicios.agregar_platillo(self.pedido, self.platillo, 101)
+
+    def test_las_sumas_repetidas_tampoco_superan_el_maximo(self):
+        servicios.agregar_platillo(self.pedido, self.platillo, 60)
+        with self.assertRaises(ReglaDeNegocioError):
+            servicios.agregar_platillo(self.pedido, self.platillo, 41)
+        self.assertEqual(self.pedido.detalles.get().cantidad, 60)
+        servicios.agregar_platillo(self.pedido, self.platillo, 40)
+        self.assertEqual(self.pedido.detalles.get().cantidad, 100)
