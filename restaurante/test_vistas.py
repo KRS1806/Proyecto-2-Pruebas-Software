@@ -1,14 +1,16 @@
 from datetime import date
 from decimal import Decimal
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.tests import crear_usuario
+from accounts.fabricas import crear_usuario
 from restaurante import servicios
 from restaurante.models import Mesa, Pedido, Platillo
-from restaurante.tests import crear_platillo
+from restaurante.fabricas import crear_platillo
 
 
 def datos_platillo(**cambios):
@@ -214,3 +216,51 @@ class ReporteTests(TestCase):
         respuesta = self.client.get(reverse('restaurante:cierre_del_dia'), {'fecha': 'no-es-fecha'})
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'Platos fuertes')
+
+
+class PagoDesdeLaVistaTests(TestCase):
+    def setUp(self):
+        self.mesero = crear_usuario('ana', 'Mesero')
+        self.pedido = servicios.abrir_pedido(Mesa.objects.get(numero=1), self.mesero)
+        servicios.agregar_platillo(self.pedido, crear_platillo(), 1)
+        for _ in range(2):
+            servicios.avanzar_estado(self.pedido)
+        self.client.force_login(self.mesero)
+        self.url = reverse('restaurante:pedido_avanzar', args=[self.pedido.pk])
+
+    def pagar(self, **datos):
+        respuesta = self.client.post(self.url, datos, follow=True)
+        self.pedido.refresh_from_db()
+        return respuesta
+
+    def test_un_numero_de_tarjeta_completo_no_se_guarda(self):
+        respuesta = self.pagar(metodo_pago=Pedido.TARJETA, referencia_pago='4111111111111')
+        self.assertContains(respuesta, 'número de tarjeta')
+        self.assertEqual(self.pedido.estado, Pedido.SERVIDO)
+        self.assertEqual(self.pedido.referencia_pago, '')
+
+    def test_un_metodo_de_pago_invalido_se_rechaza_con_mensaje(self):
+        respuesta = self.pagar(metodo_pago='trueque')
+        self.assertContains(respuesta, 'Revise el método y la referencia de pago.')
+        self.assertEqual(self.pedido.estado, Pedido.SERVIDO)
+
+    def test_pagar_sin_metodo_pide_el_metodo(self):
+        respuesta = self.pagar()
+        self.assertContains(respuesta, 'Debe indicar un método de pago válido.')
+        self.assertEqual(self.pedido.estado, Pedido.SERVIDO)
+
+    def test_el_pago_correcto_queda_registrado(self):
+        self.pagar(metodo_pago=Pedido.SINPE, referencia_pago='SINPE-123')
+        self.assertEqual(self.pedido.estado, Pedido.PAGADO)
+        self.assertEqual(self.pedido.referencia_pago, 'SINPE-123')
+
+    def test_las_consultas_del_detalle_no_crecen_con_las_lineas_del_pedido(self):
+        url = reverse('restaurante:pedido_detalle', args=[self.pedido.pk])
+        with CaptureQueriesContext(connection) as con_una_linea:
+            self.client.get(url)
+        for numero in range(2, 6):
+            Pedido.objects.filter(pk=self.pedido.pk).update(estado=Pedido.TOMADO)
+            servicios.agregar_platillo(self.pedido, crear_platillo(codigo=f'X{numero}', nombre=f'Otro {numero}'), 1)
+        with CaptureQueriesContext(connection) as con_cinco_lineas:
+            self.client.get(url)
+        self.assertEqual(len(con_cinco_lineas), len(con_una_linea))

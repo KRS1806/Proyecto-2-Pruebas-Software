@@ -2,7 +2,7 @@
 {% block titulo %}Pedidos{% endblock %}
 {% block contenido %}
 <h1>Pedidos</h1>
-{% if 'crear' in permisos_usuario %}
+{% if puede.crear %}
 <form method="post" action="{% url 'restaurante:pedido_abrir' %}" class="tarjeta">
   {% csrf_token %}
   <label for="mesa">Abrir pedido para la mesa</label>

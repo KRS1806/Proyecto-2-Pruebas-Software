@@ -1,14 +1,17 @@
+import re
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from django.utils import timezone
 
-from restaurante.models import CENTIMO, DetallePedido, Pedido, Platillo, calcular_impuesto
+from config.errores import ReglaDeNegocioError
+from restaurante.models import (
+    CANTIDAD_MAXIMA_POR_PLATILLO, CENTIMO, DetallePedido, Pedido, Platillo,
+)
 
-
-class ReglaDeNegocioError(Exception):
-    pass
+REFERENCIA_PERMITIDA = re.compile(r'^[A-Za-z0-9-]*$')
+DIGITOS_DE_UNA_TARJETA = 13
 
 
 def _bloquear(pedido):
@@ -19,6 +22,13 @@ def _bloquear(pedido):
 def _exigir_modificable(pedido):
     if pedido.esta_pagado:
         raise ReglaDeNegocioError('Un pedido pagado no se puede modificar.')
+
+
+def _validar_referencia_pago(referencia):
+    if not REFERENCIA_PERMITIDA.match(referencia):
+        raise ReglaDeNegocioError('La referencia solo admite letras, números y guion.')
+    if sum(caracter.isdigit() for caracter in referencia) >= DIGITOS_DE_UNA_TARJETA:
+        raise ReglaDeNegocioError('La referencia no puede ser un número de tarjeta; use un código o los últimos 4 dígitos.')
 
 
 def abrir_pedido(mesa, mesero):
@@ -34,6 +44,8 @@ def abrir_pedido(mesa, mesero):
 def agregar_platillo(pedido, platillo, cantidad):
     if cantidad is None or cantidad < 1:
         raise ReglaDeNegocioError('La cantidad debe ser al menos 1.')
+    if cantidad > CANTIDAD_MAXIMA_POR_PLATILLO:
+        raise ReglaDeNegocioError(f'No puede superar {CANTIDAD_MAXIMA_POR_PLATILLO} unidades por platillo.')
     with transaction.atomic():
         _bloquear(pedido)
         _exigir_modificable(pedido)
@@ -45,6 +57,10 @@ def agregar_platillo(pedido, platillo, cantidad):
             defaults={'cantidad': cantidad, 'precio_unitario': platillo.precio},
         )
         if not creado:
+            if detalle.cantidad + cantidad > CANTIDAD_MAXIMA_POR_PLATILLO:
+                raise ReglaDeNegocioError(
+                    f'No puede superar {CANTIDAD_MAXIMA_POR_PLATILLO} unidades de {platillo.nombre} en un pedido.'
+                )
             detalle.cantidad += cantidad
             detalle.save(update_fields=['cantidad'])
         return detalle
@@ -68,8 +84,9 @@ def avanzar_estado(pedido, metodo_pago='', referencia_pago=''):
         if siguiente == Pedido.PAGADO:
             if metodo_pago not in dict(Pedido.METODOS_PAGO):
                 raise ReglaDeNegocioError('Debe indicar un método de pago válido.')
+            _validar_referencia_pago(referencia_pago)
             pedido.metodo_pago = metodo_pago
-            pedido.referencia_pago = referencia_pago[:20]
+            pedido.referencia_pago = referencia_pago
             pedido.fecha_pago = timezone.now()
         pedido.estado = siguiente
         pedido.save()
@@ -84,29 +101,30 @@ def eliminar_pedido(pedido):
 
 
 def ventas_del_dia(fecha):
-    pedidos = Pedido.objects.filter(estado=Pedido.PAGADO, fecha_pago__date=fecha).prefetch_related('detalles')
+    pedidos = list(
+        Pedido.objects.filter(estado=Pedido.PAGADO, fecha_pago__date=fecha).prefetch_related('detalles')
+    )
     importe = ExpressionWrapper(
         F('cantidad') * F('precio_unitario'), output_field=DecimalField(max_digits=14, decimal_places=2),
     )
     filas = (
-        DetallePedido.objects.filter(pedido__in=pedidos)
+        DetallePedido.objects.filter(pedido__in=[p.pk for p in pedidos])
         .values('platillo__categoria')
         .annotate(cantidad_total=Sum('cantidad'), subtotal_total=Sum(importe))
     )
     nombres = dict(Platillo.CATEGORIAS)
-    categorias = []
-    for fila in filas:
-        subtotal = fila['subtotal_total'] or Decimal('0.00')
-        impuesto = calcular_impuesto(subtotal)
-        categorias.append({
-            'categoria': fila['platillo__categoria'],
-            'nombre': nombres.get(fila['platillo__categoria'], fila['platillo__categoria']),
-            'cantidad': fila['cantidad_total'],
-            'subtotal': subtotal,
-            'impuesto': impuesto,
-            'total': subtotal + impuesto,
-        })
-    categorias.sort(key=lambda fila: fila['nombre'])
+    categorias = sorted(
+        (
+            {
+                'categoria': fila['platillo__categoria'],
+                'nombre': nombres.get(fila['platillo__categoria'], fila['platillo__categoria']),
+                'cantidad': fila['cantidad_total'],
+                'subtotal': fila['subtotal_total'] or Decimal('0.00'),
+            }
+            for fila in filas
+        ),
+        key=lambda fila: fila['nombre'],
+    )
     subtotal = sum((p.subtotal for p in pedidos), Decimal('0.00'))
     impuesto = sum((p.impuesto for p in pedidos), Decimal('0.00'))
     return {

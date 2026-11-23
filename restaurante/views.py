@@ -1,17 +1,17 @@
 from datetime import date
 
 from django.contrib import messages
-from django.db.models import ProtectedError, Q
+from django.db.models import Prefetch, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.decoradores import permiso_requerido
 from accounts.permisos import BORRAR, CREAR, EDITAR, VER_REPORTES
+from config.decoradores import permiso_requerido
+from config.errores import ReglaDeNegocioError
 from restaurante import servicios
 from restaurante.forms import AbrirPedidoForm, AgregarPlatilloForm, PagoForm, PlatilloForm
 from restaurante.models import DetallePedido, Mesa, Pedido, Platillo
-from restaurante.servicios import ReglaDeNegocioError
 
 
 def platillos(request):
@@ -93,13 +93,18 @@ def pedido_abrir(request):
 
 
 def pedido_detalle(request, pk):
-    pedido = get_object_or_404(Pedido.objects.select_related('mesa', 'mesero'), pk=pk)
+    pedido = get_object_or_404(
+        Pedido.objects.select_related('mesa', 'mesero').prefetch_related(
+            Prefetch('detalles', queryset=DetallePedido.objects.select_related('platillo')),
+        ),
+        pk=pk,
+    )
     return render(request, 'restaurante/pedido_detalle.html', {
         'pedido': pedido,
-        'detalles': pedido.detalles.select_related('platillo'),
+        'detalles': pedido.detalles.all(),
         'disponibles': Platillo.objects.filter(disponible=True),
         'metodos_pago': Pedido.METODOS_PAGO,
-        've_pagos': VER_REPORTES in request.user.codigos_permisos(),
+        've_pagos': request.user.tiene_permiso(VER_REPORTES),
     })
 
 
@@ -135,13 +140,11 @@ def pedido_quitar(request, pk, detalle_pk):
 def pedido_avanzar(request, pk):
     pedido = get_object_or_404(Pedido, pk=pk)
     formulario = PagoForm(request.POST)
-    datos = formulario.cleaned_data if formulario.is_valid() else {}
+    if not formulario.is_valid():
+        messages.error(request, 'Revise el método y la referencia de pago.')
+        return redirect('restaurante:pedido_detalle', pk=pedido.pk)
     try:
-        servicios.avanzar_estado(
-            pedido,
-            metodo_pago=datos.get('metodo_pago', request.POST.get('metodo_pago', '')),
-            referencia_pago=datos.get('referencia_pago', ''),
-        )
+        servicios.avanzar_estado(pedido, **formulario.cleaned_data)
     except ReglaDeNegocioError as error:
         messages.error(request, str(error))
     else:

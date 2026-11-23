@@ -11,7 +11,7 @@
 </div>
 
 <table>
-  <thead><tr><th>Platillo</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th>{% if not pedido.esta_pagado and 'editar' in permisos_usuario %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>Platillo</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th>{% if not pedido.esta_pagado and puede.editar %}<th></th>{% endif %}</tr></thead>
   <tbody>
     {% for detalle in detalles %}
     <tr>
@@ -19,7 +19,7 @@
       <td>{{ detalle.cantidad }}</td>
       <td>₡{{ detalle.precio_unitario }}</td>
       <td>₡{{ detalle.subtotal }}</td>
-      {% if not pedido.esta_pagado and 'editar' in permisos_usuario %}
+      {% if not pedido.esta_pagado and puede.editar %}
       <td>
         <form method="post" action="{% url 'restaurante:pedido_quitar' pedido.pk detalle.pk %}">
           {% csrf_token %}
@@ -38,7 +38,7 @@
 </table>
 
 {% if not pedido.esta_pagado %}
-  {% if 'crear' in permisos_usuario %}
+  {% if puede.crear %}
   <form method="post" action="{% url 'restaurante:pedido_agregar' pedido.pk %}" class="tarjeta">
     {% csrf_token %}
     <label for="platillo">Agregar platillo</label>
@@ -51,7 +51,7 @@
   </form>
   {% endif %}
 
-  {% if 'editar' in permisos_usuario %}
+  {% if puede.editar %}
   <form method="post" action="{% url 'restaurante:pedido_avanzar' pedido.pk %}" class="tarjeta">
     {% csrf_token %}
     {% if pedido.siguiente_estado == 'pagado' %}
@@ -66,7 +66,7 @@
   </form>
   {% endif %}
 
-  {% if 'borrar' in permisos_usuario %}
+  {% if puede.borrar %}
   <form method="post" action="{% url 'restaurante:pedido_borrar' pedido.pk %}">
     {% csrf_token %}
     <button type="submit" class="peligro">Eliminar pedido</button>
