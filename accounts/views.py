@@ -7,7 +7,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST
 
 from accounts import servicios
-from accounts.forms import RolForm, UsuarioForm
+from accounts.forms import InicioSesionForm, RolForm, UsuarioForm
 from accounts.models import Rol, Usuario
 from config.decoradores import solo_superadmin
 from config.errores import ReglaDeNegocioError
@@ -16,6 +16,7 @@ from config.errores import ReglaDeNegocioError
 @method_decorator(login_not_required, name='dispatch')
 class InicioSesionView(LoginView):
     template_name = 'accounts/login.html'
+    authentication_form = InicioSesionForm
     redirect_authenticated_user = True
 
 

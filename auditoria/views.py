@@ -11,6 +11,11 @@ def acceso_denegado(request, exception=None):
     return render(request, '403.html', status=403)
 
 
+def fallo_csrf(request, reason=''):
+    registrar(RegistroAuditoria.ACCESO_DENEGADO, request=request, detalle='Token CSRF ausente o inválido')
+    return render(request, '403.html', status=403)
+
+
 @solo_superadmin
 def lista(request):
     registros = RegistroAuditoria.objects.select_related('usuario')

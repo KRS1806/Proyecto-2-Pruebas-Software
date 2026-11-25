@@ -106,7 +106,7 @@ Un solo comando ejecuta toda la suite y genera el reporte HTML en `reportes/repo
 pytest
 ```
 
-Solo las pruebas de seguridad (casos TC-01 a TC-18: SQL Injection, XSS, CSRF, control de acceso 403, sesión, cookies y encabezados HTTP):
+Solo las pruebas de seguridad (casos TC-01 a TC-24: SQL Injection, XSS, CSRF, control de acceso 403, sesión, cookies y encabezados HTTP):
 
 ```bash
 pytest pruebas_seguridad
@@ -125,7 +125,8 @@ Requiere Docker en ejecución (usa una base de datos temporal `test_*` en el mis
 - Ninguna ruta es accesible sin sesión (`LoginRequiredMiddleware`).
 - Los roles base no se pueden renombrar ni eliminar. Un usuario no puede cambiarse el rol, desactivarse ni eliminarse a sí mismo, y siempre debe quedar al menos un SuperAdmin activo.
 - La referencia de pago solo admite un código corto (letras, números y guion) y rechaza cualquier número con 13 o más dígitos, para no almacenar una tarjeta completa.
-- Registro de auditoría: inicios de sesión exitosos y fallidos con IP, cambios de rol o permisos y accesos 403. Solo lo ve el SuperAdmin.
+- Bloqueo temporal de 15 minutos tras 5 intentos fallidos de inicio de sesión de una misma cuenta (los intentos bloqueados no extienden el bloqueo).
+- Registro de auditoría: inicios de sesión exitosos y fallidos con IP, cambios de rol o permisos y accesos 403 (incluye rechazos por CSRF). Solo lo ve el SuperAdmin.
 
 ## Despliegue en Render
 
@@ -148,6 +149,6 @@ Cada app tiene la misma forma: `models.py` (datos y reglas de integridad), `form
 - `accounts/` usuarios, roles, permisos y autenticación
 - `restaurante/` dominio: platillos, mesas y pedidos
 - `auditoria/` registro de auditoría (no depende de las otras apps)
-- `pruebas_seguridad/` suite de seguridad TC-01 a TC-18
+- `pruebas_seguridad/` suite de seguridad TC-01 a TC-24
 
 Las pruebas se llaman `test_*.py` y los datos de prueba reutilizables están en `fabricas.py` de cada app.
