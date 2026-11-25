@@ -1,8 +1,25 @@
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 
 from accounts.models import Permiso, Rol, Usuario
 from accounts.permisos import ROL_SUPERADMIN
+from auditoria.models import RegistroAuditoria
+from auditoria.servicio import DETALLE_CUENTA_BLOQUEADA, cuenta_bloqueada, registrar
+
+
+class InicioSesionForm(AuthenticationForm):
+    def clean(self):
+        nombre = self.cleaned_data.get('username')
+        if nombre and cuenta_bloqueada(nombre):
+            registrar(
+                RegistroAuditoria.INICIO_SESION_FALLIDO, request=self.request,
+                nombre_usuario=nombre, detalle=DETALLE_CUENTA_BLOQUEADA,
+            )
+            raise forms.ValidationError(
+                'Demasiados intentos fallidos. Intente de nuevo en unos minutos.', code='bloqueada',
+            )
+        return super().clean()
 
 
 class UsuarioForm(forms.ModelForm):

@@ -1,6 +1,14 @@
+from datetime import timedelta
+
 from django.conf import settings
+from django.utils import timezone
 
 from auditoria.models import RegistroAuditoria
+
+DETALLE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas'
+DETALLE_CUENTA_BLOQUEADA = 'Cuenta bloqueada temporalmente por intentos fallidos'
+MAXIMO_INTENTOS_FALLIDOS = 5
+VENTANA_BLOQUEO = timedelta(minutes=5)
 
 
 def obtener_ip(request):
@@ -29,3 +37,12 @@ def registrar(tipo, request=None, usuario=None, nombre_usuario='', detalle='', r
         ruta=ruta[:300],
         detalle=detalle[:500],
     )
+
+
+def cuenta_bloqueada(nombre_usuario):
+    desde = timezone.now() - VENTANA_BLOQUEO
+    fallidos = RegistroAuditoria.objects.filter(
+        tipo=RegistroAuditoria.INICIO_SESION_FALLIDO, nombre_usuario=nombre_usuario[:150],
+        detalle=DETALLE_CREDENCIALES_INVALIDAS, fecha_hora__gte=desde,
+    ).count()
+    return fallidos >= MAXIMO_INTENTOS_FALLIDOS

@@ -3,7 +3,11 @@
 Cada caso indica su identificador (TC-xx), la categoría OWASP y el resultado esperado.
 Ejecución: pytest pruebas_seguridad
 """
+import os
 import pathlib
+import re
+import subprocess
+import sys
 from datetime import timedelta
 
 from django.conf import settings
@@ -15,7 +19,7 @@ from django.utils import timezone
 from accounts.models import Permiso, Rol, Usuario
 from accounts.fabricas import crear_usuario
 from auditoria.models import RegistroAuditoria
-from auditoria.servicio import registrar
+from auditoria.servicio import MAXIMO_INTENTOS_FALLIDOS, registrar
 from restaurante import servicios
 from restaurante.models import Mesa, Platillo
 from restaurante.fabricas import crear_platillo
@@ -240,3 +244,80 @@ class EncabezadosYClavesTests(TestCase):
         self.assertTrue(usuario.password.startswith('argon2$argon2id$'))
         self.assertNotIn(CLAVE, usuario.password)
         self.assertEqual(settings.PASSWORD_HASHERS, ['django.contrib.auth.hashers.Argon2PasswordHasher'])
+
+
+class BloqueoDeCuentaTests(TestCase):
+    def _fallar(self, cliente, nombre, veces):
+        for _ in range(veces):
+            cliente.post(reverse('accounts:login'), {'username': nombre, 'password': 'incorrecta'})
+
+    def test_tc19_la_cuenta_se_bloquea_tras_intentos_fallidos_consecutivos(self):
+        """TC-19 | A07:2021 Identification and Authentication Failures | Fuerza bruta de contraseña | Cuenta bloqueada."""
+        crear_usuario('ana', 'Mesero')
+        cliente = Client()
+        self._fallar(cliente, 'ana', MAXIMO_INTENTOS_FALLIDOS)
+        respuesta = cliente.post(reverse('accounts:login'), {'username': 'ana', 'password': CLAVE})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('_auth_user_id', cliente.session)
+        self.assertContains(respuesta, 'Demasiados intentos fallidos')
+
+    def test_tc20_el_bloqueo_es_por_cuenta_y_los_intentos_bloqueados_no_lo_extienden(self):
+        """TC-20 | A07:2021 | Bloqueo de una cuenta | Otras cuentas siguen entrando; el bloqueo expira."""
+        crear_usuario('ana', 'Mesero')
+        crear_usuario('luis', 'Auditor')
+        cliente = Client()
+        self._fallar(cliente, 'ana', MAXIMO_INTENTOS_FALLIDOS + 3)
+        otro = Client()
+        otro.post(reverse('accounts:login'), {'username': 'luis', 'password': CLAVE})
+        self.assertIn('_auth_user_id', otro.session)
+        credenciales = RegistroAuditoria.objects.filter(
+            tipo=RegistroAuditoria.INICIO_SESION_FALLIDO, nombre_usuario='ana', detalle='Credenciales inválidas',
+        )
+        self.assertEqual(credenciales.count(), MAXIMO_INTENTOS_FALLIDOS)
+        RegistroAuditoria.objects.filter(nombre_usuario='ana').update(fecha_hora=timezone.now() - timedelta(hours=1))
+        cliente.post(reverse('accounts:login'), {'username': 'ana', 'password': CLAVE})
+        self.assertIn('_auth_user_id', cliente.session)
+
+
+class AuditoriaDeCsrfTests(TestCase):
+    def test_tc21_un_rechazo_por_csrf_queda_en_la_auditoria(self):
+        """TC-21 | A09:2021 Security Logging and Monitoring Failures | POST sin token | 403 registrado."""
+        mesero = crear_usuario('ana', 'Mesero')
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(mesero)
+        respuesta = cliente.post(reverse('restaurante:platillo_crear'), {})
+        self.assertContains(respuesta, 'Acceso denegado', status_code=403)
+        for fuga in ('Traceback', 'CSRF verification failed', 'settings.py'):
+            self.assertNotContains(respuesta, fuga, status_code=403)
+        registro = RegistroAuditoria.objects.get(tipo=RegistroAuditoria.ACCESO_DENEGADO)
+        self.assertEqual(registro.nombre_usuario, 'ana')
+        self.assertEqual(registro.ruta, reverse('restaurante:platillo_crear'))
+
+
+class ConfiguracionYPlantillasTests(TestCase):
+    def test_tc22_con_https_las_cookies_son_secure_y_hay_hsts(self):
+        """TC-22 | A02:2021 Cryptographic Failures | DJANGO_HTTPS=true | Cookies Secure, HSTS y redirección."""
+        codigo = (
+            'from config import settings as s; '
+            'print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE, s.SECURE_SSL_REDIRECT, s.SECURE_HSTS_SECONDS > 0)'
+        )
+        salida = subprocess.run(
+            [sys.executable, '-c', codigo], env={**os.environ, 'DJANGO_HTTPS': 'true'},
+            cwd=settings.BASE_DIR, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(salida, 'True True True True')
+
+    def test_tc23_las_plantillas_no_usan_estilos_ni_eventos_en_linea(self):
+        """TC-23 | A05:2021 Security Misconfiguration | style=, <style> y on*= en plantillas | Ninguno (CSP)."""
+        patron = re.compile(r'<style|\sstyle\s*=|\son[a-z]+\s*=', re.IGNORECASE)
+        for plantilla in (pathlib.Path(settings.BASE_DIR) / 'templates').rglob('*.html'):
+            self.assertIsNone(patron.search(plantilla.read_text(encoding='utf-8')), plantilla.name)
+
+    def test_tc24_xss_almacenado_en_roles(self):
+        """TC-24 | A03:2021 Injection (XSS) | Carga en nombre y descripción de un rol | Escapada al mostrarse."""
+        carga = '<img src=x onerror=alert(1)>'
+        self.client.force_login(crear_usuario('root', 'SuperAdmin'))
+        Rol.objects.create(nombre=carga, descripcion=carga)
+        respuesta = self.client.get(reverse('accounts:roles'))
+        self.assertNotContains(respuesta, carga)
+        self.assertContains(respuesta, '&lt;img src=x onerror=alert(1)&gt;')

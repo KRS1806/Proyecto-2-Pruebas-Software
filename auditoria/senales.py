@@ -2,7 +2,7 @@ from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.dispatch import receiver
 
 from auditoria.models import RegistroAuditoria
-from auditoria.servicio import registrar
+from auditoria.servicio import DETALLE_CREDENCIALES_INVALIDAS, registrar
 
 
 @receiver(user_logged_in)
@@ -17,5 +17,5 @@ def registrar_inicio_fallido(sender, credentials, request=None, **kwargs):
         RegistroAuditoria.INICIO_SESION_FALLIDO,
         request=request,
         nombre_usuario=nombre,
-        detalle='Credenciales inválidas',
+        detalle=DETALLE_CREDENCIALES_INVALIDAS,
     )
